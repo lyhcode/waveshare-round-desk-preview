@@ -1,0 +1,50 @@
+{
+  "data": [
+    {
+      "id": "nut-section-mesh",
+      "url": "assets/nut-section-mesh.f8cd0ec2d9f8.bin",
+      "size": 38929,
+      "binary": false
+    },
+    {
+      "id": "tooth-outlines",
+      "url": "assets/tooth-outlines.b6db1a0c5d19.bin",
+      "size": 21219,
+      "binary": false
+    },
+    {
+      "id": "desk-cut-geometry",
+      "url": "assets/desk-cut-geometry.453be1ec50c5.bin",
+      "size": 1612,
+      "binary": false
+    },
+    {
+      "id": "housing-views",
+      "url": "assets/housing-views.642cb96d6ae7.bin",
+      "size": 858033,
+      "binary": true
+    },
+    {
+      "id": "native-sections",
+      "url": "assets/native-sections.ccde0c57dd75.bin",
+      "size": 61224,
+      "binary": false
+    },
+    {
+      "id": "model-parts",
+      "url": "assets/model-parts.5fad7dda3c80.bin",
+      "size": 11478,
+      "binary": false
+    },
+    {
+      "id": "model-mesh",
+      "url": "assets/model-mesh.9c3023499471.bin",
+      "size": 10611564,
+      "binary": true
+    }
+  ],
+  "scripts": [
+    "assets/vendor.90715eaead99.js",
+    "assets/viewer.c5906d35dd5b.js"
+  ]
+}
