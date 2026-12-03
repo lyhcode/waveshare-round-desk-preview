@@ -1,6 +1,6 @@
 # Waveshare round desk preview
 
-Interactive R31 round display mount viewer, published with GitHub Pages.
+Interactive R32 round display mount viewer, published with GitHub Pages.
 
 ## Local preview
 
@@ -26,8 +26,8 @@ reference. This avoids mixing cached assets from different versions.
 
 ## Validation of loading fix
 
-- All seven model assets match the original embedded data byte-for-byte.
-- Desktop: viewer initializes, parts populate, all 26 view options render without
+- All eight model assets match the original embedded data byte-for-byte.
+- Desktop: viewer initializes, parts populate, the USB exit, bezel section and part visibility controls render without
   uncaught JavaScript errors.
 - Aborting the model download displays the error and Retry button; unblocking and
   retrying successfully initializes the viewer.
