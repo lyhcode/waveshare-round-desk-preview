@@ -1,6 +1,6 @@
 # Waveshare round desk preview
 
-Interactive R34 round display mount viewer, published with GitHub Pages.
+Interactive R35 round display mount viewer, published with GitHub Pages.
 
 ## Local preview
 
