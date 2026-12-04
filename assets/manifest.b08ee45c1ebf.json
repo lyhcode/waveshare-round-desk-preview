@@ -1,0 +1,62 @@
+{
+  "data": [
+    {
+      "id": "nut-section-mesh",
+      "url": "assets/nut-section-mesh.f8cd0ec2d9f8.bin",
+      "size": 38929,
+      "binary": false
+    },
+    {
+      "id": "tooth-outlines",
+      "url": "assets/tooth-outlines.b6db1a0c5d19.bin",
+      "size": 21219,
+      "binary": false
+    },
+    {
+      "id": "desk-cut-geometry",
+      "url": "assets/desk-cut-geometry.ac6edf642c22.bin",
+      "size": 34423,
+      "binary": false
+    },
+    {
+      "id": "housing-views",
+      "url": "assets/housing-views.23f4dc12d8b5.bin",
+      "size": 1235545,
+      "binary": true
+    },
+    {
+      "id": "native-sections",
+      "url": "assets/native-sections.4731241455a1.bin",
+      "size": 53688,
+      "binary": false
+    },
+    {
+      "id": "model-parts",
+      "url": "assets/model-parts.f5a563899554.bin",
+      "size": 12296,
+      "binary": false
+    },
+    {
+      "id": "model-mesh",
+      "url": "assets/model-mesh.fea1b2c4b59e.bin",
+      "size": 10667626,
+      "binary": true
+    },
+    {
+      "id": "usb-exit-mesh",
+      "url": "assets/usb-exit-mesh.03afb383a968.bin",
+      "size": 168675,
+      "binary": false
+    },
+    {
+      "id": "bearing-data",
+      "url": "assets/bearing-data.390ff0768281.bin",
+      "size": 1445669,
+      "binary": true
+    }
+  ],
+  "scripts": [
+    "assets/vendor.90715eaead99.js",
+    "assets/viewer.67c9fa7819d4.js"
+  ]
+}
