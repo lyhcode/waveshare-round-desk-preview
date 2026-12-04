@@ -1,6 +1,8 @@
 # Waveshare round desk preview
 
-Interactive R38 round display mount viewer, published with GitHub Pages.
+Interactive R39 round display mount viewer, published with GitHub Pages.
+
+The RST / BOOT view opens with the bezel removed. Both bezel styles cover the service ports when installed. The channel section shows each switch and the surrounding housing and bezel.
 
 ## Local preview
 
