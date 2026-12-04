@@ -1,0 +1,128 @@
+{
+  "data": [
+    {
+      "id": "nut-section-mesh",
+      "url": "assets/nut-section-mesh.f8cd0ec2d9f8.bin",
+      "size": 38929,
+      "binary": false
+    },
+    {
+      "id": "tooth-outlines",
+      "url": "assets/tooth-outlines.b6db1a0c5d19.bin",
+      "size": 21219,
+      "binary": false
+    },
+    {
+      "id": "desk-cut-geometry",
+      "url": "assets/desk-cut-geometry.ac6edf642c22.bin",
+      "size": 34423,
+      "binary": false
+    },
+    {
+      "id": "housing-views",
+      "url": "assets/housing-views.aef5d9eb0e06.bin",
+      "size": 1262597,
+      "binary": true,
+      "chunks": [
+        {
+          "url": "assets/housing-views-part.c4aeb481d628.bin",
+          "size": 1048576
+        },
+        {
+          "url": "assets/housing-views-part.6bbe3342cddd.bin",
+          "size": 214021
+        }
+      ]
+    },
+    {
+      "id": "native-sections",
+      "url": "assets/native-sections.9b3090d063d0.bin",
+      "size": 60171,
+      "binary": false
+    },
+    {
+      "id": "model-parts",
+      "url": "assets/model-parts.0a9142ca2989.bin",
+      "size": 12269,
+      "binary": false
+    },
+    {
+      "id": "model-mesh",
+      "url": "assets/model-mesh.c7fda82a5fe7.bin",
+      "size": 10812506,
+      "binary": true,
+      "chunks": [
+        {
+          "url": "assets/model-mesh-part.cb870579895c.bin",
+          "size": 1048576
+        },
+        {
+          "url": "assets/model-mesh-part.57e3e87cee31.bin",
+          "size": 1048576
+        },
+        {
+          "url": "assets/model-mesh-part.cea9c2bdbc13.bin",
+          "size": 1048576
+        },
+        {
+          "url": "assets/model-mesh-part.c59dfd667d29.bin",
+          "size": 1048576
+        },
+        {
+          "url": "assets/model-mesh-part.37cae3a959dd.bin",
+          "size": 1048576
+        },
+        {
+          "url": "assets/model-mesh-part.211c12ea3731.bin",
+          "size": 1048576
+        },
+        {
+          "url": "assets/model-mesh-part.51d9a668354c.bin",
+          "size": 1048576
+        },
+        {
+          "url": "assets/model-mesh-part.480aa3b3f0f6.bin",
+          "size": 1048576
+        },
+        {
+          "url": "assets/model-mesh-part.f2afc53f07bf.bin",
+          "size": 1048576
+        },
+        {
+          "url": "assets/model-mesh-part.17e17b1e1608.bin",
+          "size": 1048576
+        },
+        {
+          "url": "assets/model-mesh-part.ba6ed4e0ed91.bin",
+          "size": 326746
+        }
+      ]
+    },
+    {
+      "id": "usb-exit-mesh",
+      "url": "assets/usb-exit-mesh.3e43b10eb925.bin",
+      "size": 168675,
+      "binary": false
+    },
+    {
+      "id": "bearing-data",
+      "url": "assets/bearing-data.ff8246aab683.bin",
+      "size": 1547232,
+      "binary": true,
+      "chunks": [
+        {
+          "url": "assets/bearing-data-part.d806b7b5057a.bin",
+          "size": 1048576
+        },
+        {
+          "url": "assets/bearing-data-part.daa761990aab.bin",
+          "size": 498656
+        }
+      ]
+    }
+  ],
+  "scripts": [
+    "assets/vendor.90715eaead99.js",
+    "assets/viewer.4fac974df264.js"
+  ]
+}
