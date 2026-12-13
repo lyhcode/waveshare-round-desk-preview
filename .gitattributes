@@ -1,0 +1,10 @@
+*.FCStd binary
+*.stl binary
+*.3mf binary
+*.bin binary
+*.gz binary
+*.js text eol=lf
+*.html text eol=lf
+*.py text eol=lf
+*.FCMacro text eol=lf
+*.md text eol=lf

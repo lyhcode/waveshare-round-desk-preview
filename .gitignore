@@ -1,0 +1,9 @@
+/build/
+.venv/
+__pycache__/
+*.py[cod]
+.DS_Store
+*.FCStd[0-9]*
+*.FCBak
+*.FCStd.*~
+*.gcode

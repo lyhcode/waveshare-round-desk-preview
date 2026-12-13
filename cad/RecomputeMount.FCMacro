@@ -1,0 +1,884 @@
+"""Rebuild manufacturing dimensions for the R39 universal desk mount.
+The native side-entry guide and flex tail track SideGuideStock.RadialShift during a normal recompute.
+Guide aperture depth, jaw clearance and mouth orientation are controlled on SideGuideStock.
+ButtonAccess controls the two native housing guide holes. The original closed bezels are used.
+Set UniversalMount.GlassAboveDesk and BezelOverallHeight to control the installed face geometry.
+The fixed housing datum is 0.30 mm above the tabletop at the R39 nominal settings.
+Use UniversalMount.PanelThickness and normal document recompute to pose the same parts at 12–18 mm.
+BezelFinish.NutEdgeChamfer drives both outside edges of the locknut with a normal document recompute.
+Run this macro after editing the installed bezel dimensions, grip finish, USB opening or tabletop seat.
+TaperSeat.CutoutDiameter updates the desk hole and the matching 45-degree seat with ordinary Recompute.
+Use this macro after editing the USB finish controls on UsbFinish.
+For a change to the original housing wall, thread, or screw-seat controls, set FULL_MANUFACTURING_REBUILD to True before running."""
+import math
+import FreeCAD as App
+import Part
+from FreeCAD import Vector
+
+FULL_MANUFACTURING_REBUILD = False
+
+def _radians(value):
+    return math.radians(float(value))
+
+def _sector_bounds(d,tool):
+    """Open angular ranges between the three driver lands and the USB land."""
+    ring=2*math.pi
+    stops=[]
+    for i in range(1,4):
+        pt=d.getObject('Head'+str(i)).Placement.Base
+        stops.append((math.atan2(pt.y,pt.x)%ring,_radians(tool.DriverHalfAngle.Value)))
+    stops.append((_radians(tool.UsbCenter.Value)%ring,_radians(tool.UsbHalfAngle.Value)))
+    stops.sort()
+    bounds=[]
+    for i,(angle,half) in enumerate(stops):
+        next_angle,next_half=stops[(i+1)%len(stops)]
+        if i==len(stops)-1:next_angle+=ring
+        if next_angle-next_half>angle+half:
+            bounds.append((angle+half,next_angle-next_half))
+    return bounds
+
+def _fade(x,low,high,span):
+    a=min(x-low,high-x)
+    if a<=1.e-12:return 0.,0.
+    if a>=span-1.e-12:return 1.,0.
+    t=math.pi*a/span
+    return (1.-math.cos(t))*.5, (.5*math.pi/span*math.sin(t))*(1 if x-low<high-x else -1)
+
+def _axis_nodes(lo,hi,ramp,pitch):
+    if hi-lo<2*ramp:raise ValueError('Protected regions leave too little room for the transition.')
+    def span(a,b,n):return [a+(b-a)*i/n for i in range(n)]
+    return span(lo,lo+ramp,6)+span(lo+ramp,hi-ramp,max(1,math.ceil((hi-lo-2*ramp)/pitch)))+span(hi-ramp,hi,6)+[hi]
+
+def _handles(knots):
+    result=[]
+    for a,b in zip(knots,knots[1:]):
+        result.extend(((a,0.),(a,(b-a)/3.),(b,-(b-a)/3.)))
+    return result+[(knots[-1],0.)]
+
+def _face(uk,vk,r0,depth,feather,roundoff):
+    # Bicubic Hermite patches use analytic first and mixed derivatives of the angular/axial cosine field.
+    # A tiny undersize in the tool's inactive tips avoids coincident Boolean faces at the existing bore.
+    uh=_handles(uk);vh=_handles(vk);poles=[]
+    for u,hu in uh:
+        wu,du=_fade(u,uk[0],uk[-1],feather)
+        c,s=math.cos(u),math.sin(u);row=[]
+        for z,hv in vh:
+            wv,dv=_fade(z,vk[0],vk[-1],roundoff)
+            r=r0+depth*wu*wv
+            axial=r+hv*depth*wu*dv
+            radial=depth*du*(wv+hv*dv)
+            row.append(Vector((axial+hu*radial)*c-hu*axial*s,(axial+hu*radial)*s+hu*axial*c,z+hv))
+        poles.append(row)
+    surf=Part.BSplineSurface()
+    surf.buildFromPolesMultsKnots(poles,[4]+[3]*(len(uk)-2)+[4],[4]+[3]*(len(vk)-2)+[4],uk,vk,False,False,3,3)
+    return surf.toShape()
+
+def _tool_shape(d,t):
+    lo,hi=t.StartZ.Value,t.EndZ.Value
+    run=t.AxialTransition.Value;feather=_radians(t.AngularTransition.Value)
+    depth=t.CutDepth.Value;r=d.Params.StemBore.Value
+    if depth==0.:
+        # At full wall thickness the tool stays within the existing central through-bore.
+        return Part.makeCylinder(r-1.5,hi-lo,Vector(0,0,lo))
+    if not (0.02<=depth<=4.0 and lo<hi and run>0 and 0<feather<math.pi/4):
+        raise ValueError('Invalid sidewall relief dimensions.')
+    vk=_axis_nodes(lo,hi,run,5.)
+    solids=[]
+    for ua,ub in _sector_bounds(d,t):
+        uk=_axis_nodes(ua,ub,feather,_radians(5.))
+        eps=.002
+        outer=_face(uk,vk,r-eps,depth+eps,feather,run)
+        inner=_face(uk,vk,r-1.50,0.,feather,run)
+        caps=[Part.makeRuledSurface(a,b) for a,b in zip(outer.Edges,inner.Edges)]
+        sewn=Part.makeCompound([outer,inner]+caps)
+        sewn.sewShape()
+        shell=sewn.Shells[0]
+        solid=Part.makeSolid(shell)
+        if not solid.isValid():
+            solid.fix(.000001,.0000001,.00001)
+        if solid.Volume<0:solid.reverse()
+        if len(solid.Solids)!=1 or not solid.isValid():raise ValueError('The relief cutter is invalid.')
+        solids.append(solid)
+    return Part.makeCompound(solids)
+
+import math
+import FreeCAD as App
+import Part
+from FreeCAD import Vector
+
+def _w(t):
+    return .5-.5*math.cos(math.pi*max(0.,min(t,1.)))
+
+def _wire(r0,r1,cx,cy,a,lo,hi):
+    co=math.cos(math.radians(a));si=math.sin(math.radians(a))
+    pts=[Vector(cx+co*r,cy+si*r,z) for r,z in [(r0,lo),(r1,lo),(r1,hi),(r0,hi)]]
+    return Part.makePolygon(pts+pts[:1])
+
+def _sweep(a0,a1,rfun,zfun,outer,x,y,maximum_step=7.5):
+    n=math.ceil((a1-a0)/maximum_step)
+    knots=[a0+(a1-a0)*i/n for i in range(n+1)]
+    def edge(radius,zindex):
+        def evaluate(a):
+            r=radius(a);q=math.radians(a);return Vector(x+r*math.cos(q),y+r*math.sin(q),zfun(a)[zindex])
+        def tangent(a):
+            h=.0001;return (evaluate(a+h)-evaluate(a-h))*(.5/h)
+        points=[]
+        for a,b in zip(knots,knots[1:]):
+            points.extend((evaluate(a),evaluate(a)+tangent(a)*((b-a)/3),evaluate(b)-tangent(b)*((b-a)/3)))
+        points.append(evaluate(knots[-1]));curve=Part.BSplineCurve()
+        curve.buildFromPolesMultsKnots(points,[4]+[3]*(len(knots)-2)+[4],knots,False,3)
+        return curve.toShape()
+    edges=[edge(rfun,0),edge(lambda a:outer,0),edge(lambda a:outer,1),edge(rfun,1)]
+    faces=[Part.makeRuledSurface(e,edges[(i+1)%4]) for i,e in enumerate(edges)]
+    for a in (a0,a1):faces.append(Part.Face(_wire(rfun(a),outer,x,y,a,*zfun(a))))
+    sewn=Part.makeCompound(faces);sewn.sewShape();s=Part.makeSolid(sewn.Shells[0])
+    if s.Volume<0:s.reverse()
+    if not s.isValid() or len(s.Solids)!=1:raise ValueError('Invalid thread runout envelope')
+    return s
+
+def _male_cutters(d,t):
+    result=[]
+    def helical(sketch,helix,root,major,width,lead,trail,low=False):
+        axis=sketch.Placement.Base; pitch=helix.Pitch.Value;start=axis.z;length=helix.Height.Value
+        total=length*360./pitch
+        if low:
+            transition=d.ThreadRunout
+            # Finish the exposed crest before its carrier is buried by the sleeve's conical enlargement.
+            zr=transition.Placement.Base.z
+            exit_height=zr+(major-root)*.62
+            fade_end=(exit_height-start)*360/pitch
+        else:fade_end=total
+        assert 16<=lead<=140 and 16<=trail<=140 and lead+trail<fade_end
+        z=lambda a:(start+a*pitch/360-width,start+a*pitch/360+width)
+        def radius(f):return root-.035+(major-root+.095)*f
+        s1=_sweep(-4,lead,lambda a:radius(_w(a/lead)),z,major+1.2,axis.x,axis.y)
+        s2=_sweep(fade_end-trail,total+4,lambda a:radius(_w((fade_end-a)/trail)),z,major+1.2,axis.x,axis.y)
+        base=Part.makeCylinder(root, length+6, Vector(axis.x,axis.y,start-3))
+        tools=[s1.cut(base),s2.cut(base)]
+        if low:
+            # The original conical transition and full-diameter unthreaded sleeve are outside the removable thread.
+            tools[1]=tools[1].cut(d.ThreadRunout.Shape).cut(d.SmoothNeck.Shape)
+        else:
+            # The two exposed helical passes across the USB cut are relieved on both sides of the window.
+            amin=360-math.degrees(math.acos((d.SocketWindow.Placement.Base.x-axis.x)/root))
+            amax=360-math.degrees(math.acos((d.SocketWindow.Placement.Base.x+d.SocketWindow.Length.Value-axis.x)/root))
+            pad=.15; run=t.PortRunout.Value
+            arms=[(amin-pad-run,amin+2,lambda a:radius(_w((amin-pad-a)/run))),
+                  (amax-2,amax+pad+run,lambda a:radius(_w((a-amax-pad)/run)))]
+            for lo,hi,fun in arms:
+                q=_sweep(lo,hi,fun,lambda a:(start-width-.04,start+length+width+.04),major+1.2,axis.x,axis.y,3.)
+                tools.append(q.cut(base))
+        for tool in tools:
+            if not tool.isValid():raise ValueError('Invalid thread relief after protecting the carrier')
+        result.extend(tools)
+    helical(d.OutsideThreadSection,d.OutsideThread,d.FaceBlank.Radius.Value,d.AboveDeskBarrel.Radius.Value,.54,t.TopEntry.Value,t.TopExit.Value)
+    helical(d.HousingProfile,d.HousingThread,d.StemBlank.Radius.Value,d.HousingProfile.Constraints[4].Value,1.27,t.LowerEntry.Value,t.LowerExit.Value,True)
+    return result
+
+
+MALE_TOOL_NAMES=('BezelThreadStartCutter','BezelThreadEndCutter','UsbLeftCrestCutter','UsbRightCrestCutter','StemThreadStartCutter','StemThreadEndCutter')
+
+import math
+import FreeCAD as App
+import Part
+from FreeCAD import Vector
+
+WIDTH_NAMES=('BezelFlankNoseTool','StemFlankNoseTool')
+def _round_prism(axis,root,outer,start,pitch,theta,direction,run,half_end,nose,retreat,span):
+    """Prismatic U-shaped trim in the tangent/axial plane, with a true semicircle at its nose."""
+    ref=(root+outer)/2
+    mid=theta+direction*run*.46
+    rad=math.radians(mid)
+    outward=Vector(math.cos(rad),math.sin(rad),0)
+    across=Vector(-math.sin(rad)*direction,math.cos(rad)*direction,0)
+    up=Vector(0,0,1)
+    B=Vector(axis.x,axis.y,0)+outward*(root*.61)
+    def row(q):
+        a=theta+direction*q
+        delta=math.radians(a-mid)
+        u=direction*ref*math.sin(delta)
+        z=start+pitch*a/360
+        pt=B+across*u+up*z
+        m=direction*pitch/(2*math.pi*ref*math.cos(delta))
+        return pt,(across+up*m)*(1/math.sqrt(1+m*m)),(up-across*m)*(1/math.sqrt(1+m*m))
+    tip=run*retreat
+    qj=tip+math.degrees(nose/(ref*math.cos(math.radians(theta+direction*tip-mid))))
+    C,T,N=row(qj)
+    def side(q,sgn):
+        f=(q-qj)/(run-qj)
+        half=nose+(half_end-nose)*(.5-.5*math.cos(math.pi*f))
+        pt,_,n=row(q)
+        return pt+n*(half*sgn)
+    def strip(q,sgn):
+        pt,_,n=row(q);return pt+n*(span*sgn)
+    def curve(fn,lo,hi):
+        knots=[lo+(hi-lo)*i/8 for i in range(9)];poles=[]
+        for a,b in zip(knots,knots[1:]):
+            h=(b-a)*.0001
+            A=fn(a);B=fn(b)
+            poles.extend((A,A+(fn(a+h)-A)*((b-a)/(3*h)),B-(B-fn(b-h))*((b-a)/(3*h))))
+        poles.append(fn(hi));knots=[i/8 for i in range(9)]
+        bc=Part.BSplineCurve();bc.buildFromPolesMultsKnots(poles,[4]+[3]*7+[4],knots,False,3);return bc.toShape()
+    lo=-2.
+    edges=[curve(lambda q:strip(q,-1),lo,run),Part.makeLine(strip(run,-1),side(run,-1)),curve(lambda q:side(q,-1),run,qj),
+           Part.Arc(C-N*nose,C-T*nose,C+N*nose).toShape(),curve(lambda q:side(q,1),qj,run),Part.makeLine(side(run,1),strip(run,1)),
+           curve(lambda q:strip(q,1),run,lo),Part.makeLine(strip(lo,1),strip(lo,-1))]
+    return Part.Face(Part.Wire(edges)).extrude(outward*(outer+.65-root*.61))
+
+def _width_tools(d,radial_buffer=0.):
+    t=d.MaleRunoutTool
+    groups=[[],[]]
+    for low in (False,True):
+        if low:
+            profile=d.HousingProfile
+            helix=d.HousingThread;root=d.StemBlank.Radius.Value;outer=profile.Constraints[4].Value
+            lead=t.LowerEntry.Value;trail=t.LowerExit.Value
+            nose=t.StemNoseRadius.Value
+        else:
+            profile=d.OutsideThreadSection
+            helix=d.OutsideThread;root=d.FaceBlank.Radius.Value;outer=d.AboveDeskBarrel.Radius.Value
+            lead=t.TopEntry.Value;trail=t.TopExit.Value
+            nose=t.BezelNoseRadius.Value
+        axis=profile.Placement.Base;start=axis.z;pitch=helix.Pitch.Value
+        height=helix.Height.Value;end=360*height/pitch
+        if low:end=(d.ThreadRunout.Placement.Base.z+(outer-root)*.62-start)*360/pitch
+        events=[(0,1,lead),(end,-1,trail)]
+        if not low:
+            window=d.SocketWindow
+            left=360-math.degrees(math.acos((window.Placement.Base.x-axis.x)/root))-.15
+            right=360-math.degrees(math.acos((window.Placement.Base.x+window.Length.Value-axis.x)/root))+.15
+            for turn in range(math.ceil(height/pitch)):
+                for a,sign in ((left,-1),(right,1)):
+                    if a+turn*360<end:events.append((a+turn*360,sign,t.PortRunout.Value))
+        span=profile.Shape.BoundBox.ZLength*.5+.045
+        half=span-.018
+        if not 0.035<=nose<half*.85:raise ValueError('Nose radius must fit inside the axial thread profile.')
+        retreat=t.NoseSetback/100
+        if not .08<=retreat<=.52:raise ValueError('Nose setback must be between 8 and 52 percent of the thread runout.')
+        base=Part.makeCylinder(root+radial_buffer,height+8,Vector(axis.x,axis.y,start-4))
+        for idx in [int(low)]:
+            for theta,sign,run in events:
+                mask=_round_prism(axis,root,outer,start,pitch,theta,sign,run,half,nose,retreat,span)
+                if radial_buffer==0.:
+                    mask=mask.common(helix.AddSubShape)
+                mask=mask.cut(base)
+                if low and sign<0:mask=mask.cut(d.ThreadRunout.Shape).cut(d.SmoothNeck.Shape)
+                if not mask.isValid():raise ValueError('Invalid rounded flank cutter')
+                groups[idx].append(mask)
+    return [Part.makeCompound(items) for items in groups]
+
+
+
+"""Bilateral female thread end relief. Four pairs of native ruled tools follow the original helix phase."""
+import math
+import FreeCAD as App
+V=App.Vector
+
+def _ends(d):
+ f=d.ThreadFit
+ capdeep=d.CapBore.Radius.Value
+ caproot=d.CapInternalThreadSection.Geometry[0].EndPoint.x
+ nutdeep=d.NutBore.Radius.Value
+ nutroot=d.ClampNutProfile.Geometry[0].EndPoint.x
+ capPitch=d.CapInternalThread.Pitch.Value; nutPitch=d.ClampNutThread.Pitch.Value
+ c0=d.CapInternalThreadSection.Placement.Base.z;n0=d.ClampNutProfile.Placement.Base.z
+ y=d.Params.BoardShift.Value
+ cLead=d.BezelThreadLead;nLead=d.DeskNutThreadLead
+ blind=d.BezelBlindCrestLead
+ return [
+  ('BezelOpen',y,c0,capPitch,capdeep,caproot,cLead.Placement.Base.z+cLead.Radius1.Value-caproot,1,caproot-capdeep,.5*capPitch-.22),
+  ('BezelBlind',y,c0,capPitch,capdeep,caproot,blind.Placement.Base.z+(caproot-blind.Radius1.Value)*blind.Height.Value/(blind.Radius2.Value-blind.Radius1.Value),-1,f.BezelBlindFade.Value,.5*capPitch-.22),
+  ('NutLower',0,n0,nutPitch,nutdeep,nutroot,d.NutBlank.Placement.Base.z,1,f.NutLowerFade.Value,.5*nutPitch-f.NutGrooveOuterHalfWidth.Value),
+  ('NutUpper',0,n0,nutPitch,nutdeep,nutroot,nLead.Placement.Base.z+nutroot-nLead.Radius1.Value,-1,nutroot-nutdeep,.5*nutPitch-f.NutGrooveOuterHalfWidth.Value)
+ ]
+
+def _smooth(t):
+ t=max(0., min(1.,t))
+ return t*t*(3-2*t)
+
+def _stations(root,fade,pitch,half,nose):
+ # Off the end the original inclined flank can remain even after the crest center is clear.
+ # Sweep far enough to remove that crescent as well. The nose follows a circular arc over
+ # one nose radius along the circumference, then keeps a printable-width shoulder.
+ dn=math.degrees(nose/root)
+ full=fade*360/pitch
+ past=math.ceil((half+.06)/pitch*360/8)*8+8
+ angles=list(range(-int(past),0,8))+[-.12,0.]
+ angles+=[dn*(1-math.cos(math.radians(a))) for a in (15,30,50,70,90)]
+ angles += [a for a in range(4,int(full),6)]+[full,full+4]
+ for angle in sorted(set(angles)):
+  f=angle/full
+  if angle<0:
+   win=wout=-.004
+  elif angle<=dn:
+   t=angle/dn
+   win=nose*math.sqrt(max(0.,1-(1-t)**2))
+   wout=win
+  else:
+   win=nose+(half+.05-nose)*_smooth((f-.16)/.83)
+   wout=min(win,max(.012,.28*fade*f)+(half+.05)*_smooth((f-.55)/.44))
+  yield angle,win,wout
+
+def _hidden(o):
+ if o.ViewObject:o.ViewObject.Visibility=False
+
+def _cutter(d,data,side):
+ import Part
+ name,y,base,pitch,minor,root,z0,sgn,fade,half=data
+ rows=[]
+ nose=getattr(d.ThreadFit,"BezelNoseHalfWidth" if name.startswith("Bezel") else "NutNoseHalfWidth").Value
+ for a,wi,wo in _stations(root,fade,pitch,half,nose):
+  theta=math.radians((z0-base)*360/pitch+180+sgn*a)
+  z=z0+sgn*a*pitch/360
+  hs=wi if side*sgn>0 else wo
+  border=.5*pitch+.035
+  low=hs if side>0 else -border
+  hi=border if side>0 else -hs
+  def pt(rad,off):return V(rad*math.cos(theta), y+rad*math.sin(theta), z+off)
+  rows.append([pt(minor-.22,low),pt(root+.24,low),pt(root+.24,hi),pt(minor-.22,hi)])
+ def face(pts): return Part.Face(Part.makePolygon(pts+[pts[0]]))
+ faces=[face(rows[0]),face(rows[-1][::-1])]
+ for row,nextrow in zip(rows,rows[1:]):
+  for i in range(4):
+   j=(i+1)%4
+   l1=Part.makeLine(row[i],row[j]);l2=Part.makeLine(nextrow[i],nextrow[j])
+   faces.append(Part.makeRuledSurface(l1,l2))
+ sh=Part.makeShell(faces)
+ sh.sewShape()
+ solid=Part.makeSolid(sh)
+ if solid.Volume<0: solid.reverse()
+ assert solid.isValid() and solid.Volume>5,(name,side,solid.Volume)
+ n=name+('Pos' if side>0 else 'Neg')+'WidthLoft'
+ o=d.getObject(n) or d.addObject('Part::Feature',n)
+ o.Label=name+' '+('positive' if side>0 else 'negative')+' rounded flank tool'
+ o.Shape=solid;_hidden(o)
+ return o
+
+def refresh_inner_width(d):
+ for e in _ends(d):
+  for sign in (-1,1):_cutter(d,e,sign)
+
+
+
+"""Rebuild the removable USB window finishing tool in housing coordinates."""
+import FreeCAD as App, Part, math
+V=App.Vector
+def make_usb_mouth(d):
+ w=d.SocketWindow;t=d.UsbMouthTool
+ r=t.CornerRadius.Value; stock=t.SideAllowance.Value; down=t.FloorAllowance.Value
+ co=t.OuterBevel.Value; ci=t.InnerBevel.Value
+ if not (0<r<3.2 and co>0 and ci>0 and stock>0 and down>0 and (r-stock)**2+(r-down)**2<r*r):
+  raise ValueError('Allowances must accommodate the original square corner.')
+ x0=w.Placement.Base.x; x1=x0+w.Length.Value; old=t.OpeningTop.Value-t.OpeningHeight.Value+down
+ bottom=old-down; lt=x0-stock+r; rt=x1+stock-r;zc=bottom+r
+ stem=d.SmoothNeck.Radius.Value; topR=d.AboveDeskBarrel.Radius.Value
+ ir=d.Through.Radius.Value; cy=d.Params.BoardShift.Value
+ def smooth(z,a,b):
+  f=min(1,max(0,(z-a)/(b-a)));return f*f*(3-2*f)
+ def edge(pts):
+  if len(pts)==2:return Part.makeLine(*pts)
+  c=Part.BSplineCurve();c.interpolate(pts);return c.toShape()
+ def contour(kind,offset,radial,plane):
+  def fl(z):
+   if kind=='inner':return 1-smooth(z,max(-5.60,zc+.10),max(-3.75,zc+1.35))
+   if kind=='outer':return 1-smooth(z,2.65,5.0)
+   return 0
+  def pt(x,z):
+   if plane is not None:y=plane
+   else:
+    f=smooth(z,0.,3.5) if kind=='outer' else 0.
+    rr=radial+f*(topR-stem)
+    y=cy*f-math.sqrt(rr*rr-x*x)
+   return V(x,y,z)
+  # The radius center is fixed. Offsetting a quarter circle keeps it tangent to
+  # the straight floor and lower sides at every depth through the wall.
+  rad=r+offset
+  def corner(sign,a):
+   th=math.radians(a)
+   return pt((lt if sign<0 else rt)+sign*rad*math.cos(th),zc-rad*math.sin(th))
+  def side(sign,z):
+   st=stock-(stock+.08)*smooth(z,max(-4.15,zc+.05),max(-1.10,zc+1.50))
+   return pt((x0 if sign<0 else x1)+sign*(st+offset*fl(z)),z)
+  zs=[zc]+[z for z in [-6.0,-5.60,-5.15,-4.6,-4.15,-3.75,-3.25,-2.65,-2.10,-1.6,-1.10,-.60,0,.45,1.,1.65,2.15,2.65,3.15,3.5,4.0,4.5,5.,5.3] if z>zc+0.01]
+  # Parameterize successive sections with the same chart to keep matching corners.
+  return [
+   edge([side(-1,z) for z in zs[::-1]]),
+   edge([corner(-1,i*90/16) for i in range(17)]),
+   edge([pt(lt+(rt-lt)*i/20,zc-rad) for i in range(21)]),
+   edge([corner(1,i*90/16) for i in range(16,-1,-1)]),
+   edge([side(1,z) for z in zs]),
+   edge([pt(x1-.08+(x0+.08-x1+.08)*i/20,5.3) for i in range(21)])]
+ sections=[contour('inner',ci+.16,0,-15.),contour('inner',ci+.16,ir-.16,None),
+           contour('inner',0.,ir+ci,None),contour('outer',0.,stem-co,None),
+           contour('outer',co+.16,stem+.16,None),contour('outer',co+.16,0,-35.)]
+ faces=[Part.Face(Part.Wire(sections[0])),Part.Face(Part.Wire(sections[-1]))]
+ for prev,nxt in zip(sections,sections[1:]):
+  for a,b in zip(prev,nxt):faces.append(Part.makeRuledSurface(a,b))
+ shell=Part.makeShell(faces);shell.sewShape()
+ solid=Part.makeSolid(shell)
+ if solid.Volume<0:solid.reverse()
+ if not solid.isValid():raise ValueError('USB window finishing tool is not a valid solid')
+ t.Shape=solid
+ return t
+
+
+"""R39 low-profile cap. The glass-facing lip stays at the original seating plane."""
+import math
+import FreeCAD as App, Part
+
+def refresh_bezel(d):
+    f=d.BezelFinish
+    tip=d.Params.LipOpening.Value/2.
+    width=f.WindowBevel.Value
+    rise=f.ApertureRoundRise.Value
+    if not 0<rise<=width or rise+f.UndersideEdge.Value>=f.FaceThickness.Value-0.10:
+        raise ValueError('The aperture round must leave at least 0.10 mm of vertical throat.')
+    center=tip+width
+    height=f.FaceHeight.Value
+    low=height-rise
+    V=App.Vector
+    # Build the meridian in the XY plane with Y as height, then revolve about Z.
+    upper=V(center,height,0);lower=V(tip,low,0)
+    a=Part.ArcOfEllipse(Part.Ellipse(V(center,low,0),width,rise),math.pi/2,math.pi).toShape()
+    pts=[lower,V(tip,low-.04,0),V(tip-.07,low-.04,0),V(tip-.07,height+.10,0),V(center,height+.10,0),upper]
+    loop=Part.Wire([a]+[Part.makeLine(v,w) for v,w in zip(pts,pts[1:])])
+    face=Part.Face(loop);face.rotate(V(0,0,0),V(1,0,0),90)
+    shape=face.revolve(V(0,0,0),V(0,0,1),360)
+    shape.translate(V(0,d.Params.BoardShift.Value,0))
+    if shape.Volume<0:shape.reverse()
+    assert shape.isValid() and len(shape.Solids)==1
+    d.LowBezelApertureRound.Shape=shape
+
+
+
+def _slot_side(c,bore,q,setback,side,z):
+    # Locate equal arc-length setbacks on the two existing cylindrical faces.
+    V=App.Vector
+    dist=c.Length; n=c*(1./dist); m=V(-n.y,n.x,0)
+    x=(bore*bore-q*q+dist*dist)/(2.*dist)
+    y=math.sqrt(bore*bore-x*x)
+    alpha=math.atan2(y,x)+setback/bore
+    beta=math.atan2(y,x-dist)-setback/q
+    a=n*(bore*math.cos(alpha))+m*(side*bore*math.sin(alpha))
+    b=c+n*(q*math.cos(beta))+m*(side*q*math.sin(beta))
+    direction=b-a;ext=direction*(.20/direction.Length)
+    a=a-ext;b=b+ext
+    back_b=b-(b-c)*(.90/q)
+    back_a=a-a*(.90/bore)
+    shift=V(0,0,z)
+    return Part.Wire(Part.makePolygon([v+shift for v in (a,b,back_b,back_a,a)]).Edges)
+def _make_slot_chamfers(doc):
+    """Build six ruled cutters with larger entry shoulders and a tapered upper end."""
+    settings = doc.DriverSlotChamfers
+    width = settings.SideChamfer.Value
+    entry = settings.MouthSetback.Value
+    fade = settings.TopBlend.Value
+    if not .14 <= width <= .95 or not 0 <= entry <= .50 or not .60 <= fade <= 3.0:
+        raise ValueError('SideChamfer must be 0.14–0.95 mm, MouthSetback 0–0.50 mm and TopBlend 0.60–3.0 mm.')
+    bore = doc.Through.Radius.Value
+    bottom = doc.StemBlank.Placement.Base.z
+    entry_height = max(entry + .08, .22)
+    cutters = []
+    for index in range(1, 4):
+        pocket = doc.getObject('DriverPocket' + str(index))
+        centre = pocket.Placement.Base
+        axis = App.Vector(centre.x, centre.y, 0)
+        channel = pocket.Radius.Value
+        upper = centre.z + .06
+        stations = [(bottom-.12, width+entry), (bottom, width+entry),
+                    (bottom+entry_height, width), (upper-fade, width)]
+        # The narrow but finite terminal tool avoids a degenerate loft apex.
+        residual = max(.02, width*.05)
+        for t in (.20, .40, .60, .80, 1.):
+            ease = t*t*(3.-2.*t)
+            stations.append((upper-fade+t*fade, width+(residual-width)*ease))
+        for side in (-1, 1):
+            profiles = [_slot_side(axis, bore, channel, offset, side, z) for z, offset in stations]
+            cutters.append(Part.makeLoft(profiles, True, True))
+    return Part.makeCompound(cutters)
+
+
+
+"""Parametric scallops for the low-profile grip bezel. Angles are measured about the display axis."""
+import math
+import FreeCAD as App, Part
+V=App.Vector
+
+def _grip_meridian(d):
+    top=d.BezelFinish.FaceHeight.Value
+    shifted=top-12
+    # Cubic Bezier segments give the stock a tangent toe and shoulder.
+    def p(r,z):return V(r,0,z+shifted)
+    body=d.Params.BodyOD.Value/2
+    root=body+.19; neck=body-.480; glass=27.50+d.BezelFinish.GlassEdgeClearance.Value
+    def curve(seq):
+        c=Part.BezierCurve();c.setPoles([p(a,b) for a,b in seq]);return c.toShape()
+    e=[curve([(root+.035,10.14),(root+.035,10.24),(neck,10.45),(neck,10.55)]),
+       Part.makeLine(p(neck,10.55),p(neck,10.89)),
+       curve([(neck,10.89),(neck,10.98),(neck-.19,11.16),(neck-.28,11.28)]),
+       Part.makeLine(p(neck-.28,11.28),p(root+.20,11.28)),
+       Part.makeLine(p(root+.20,11.28),p(root+.20,10.14)),
+       Part.makeLine(p(root+.20,10.14),p(root+.035,10.14))]
+    face=Part.Face(Part.Wire(e))
+    band=face.revolve(V(),V(0,0,1),360)
+    band.translate(V(0,d.Params.BoardShift.Value,0))
+    if band.Volume<0:band.reverse()
+    assert band.isValid()
+    return band
+
+def _grip_tool(d):
+    control=d.GripCrownTool;top=d.BezelFinish.FaceHeight.Value
+    outer=d.Params.FaceOD.Value/2.;width=control.GrooveWidth.Value;depth=control.GrooveDepth.Value
+    count=control.GrooveCount;cy=d.Params.BoardShift.Value
+    half=width/(2*outer)
+    if not 4<=count<=24 or half>=math.pi/count:raise ValueError('Grip width must fit inside its angular pitch.')
+    if not .1<=depth<=.59:raise ValueError('Grip depth must be between 0.10 and 0.59 mm for the reinforced crown.')
+    if not 0.05<=d.BezelFinish.OuterEdge.Value<=.55:raise ValueError('Crown sweep expects an outer edge break in the range 0.05–0.55 mm.')
+    bevel=d.BezelFinish.OuterEdge.Value;shoulder=top-bevel
+    start=shoulder-1.30;end=top+.16
+    def blend(x):return x*x*(3-2*x)
+    def path(rad,phi,z):return V(rad*math.cos(phi),cy+rad*math.sin(phi),z)
+    def stations(phi,w):
+        # Sides begin outside the smooth blank, giving tangent entry even on the low approach.
+        def floor(z):
+            t=min(1.,max(0.,(z-start)/(shoulder-start)))
+            removal=depth*w*blend(t**1.91)
+            # Extrapolate the leading tool surface above the bevel to guarantee complete cuts.
+            return outer + .006 - max(0.,z-shoulder)-removal
+        pts=[path(floor(start+(shoulder-start)*i/12),phi,start+(shoulder-start)*i/12) for i in range(13)]
+        c=Part.BSplineCurve();c.interpolate(pts)
+        return [c.toShape(),Part.makeLine(pts[-1],path(floor(end),phi,end)),
+                Part.makeLine(path(floor(end),phi,end),path(outer+1.3,phi,end)),
+                Part.makeLine(path(outer+1.3,phi,end),path(outer+1.3,phi,start)),
+                Part.makeLine(path(outer+1.3,phi,start),pts[0])]
+    secs=[]
+    for i in range(21):
+        t=-1+2*i/20
+        # Low-curvature floor across the middle third of the finger pocket.
+        w=(1+math.cos(math.pi*t))/2
+        secs.append(Part.Wire(stations(half*t,w)))
+    tooth=Part.makeLoft(secs,True,False,False,3)
+    if tooth.Volume<0:tooth.reverse()
+    if not tooth.isValid() or len(tooth.Solids)!=1:raise ValueError('Invalid finger pocket.')
+    parts=[]
+    for i in range(count):
+        a=tooth.copy();a.rotate(V(0,cy,0),V(0,0,1),360*(i+.5)/count);parts.append(a)
+    return Part.makeCompound(parts)
+
+def refresh_hand_grip(d):
+    if not d.getObject('GripCrownTool'):return
+    d.GripCrownBacking.Shape=_grip_meridian(d)
+    d.GripCrownTool.Shape=_grip_tool(d)
+
+
+
+import math
+import FreeCAD as App
+import Part
+SEAT_LEVELS=(-.95,-.79,-.68,-.60,-.54,-.48,-.42,.18,.52,.95,1.38,1.85,2.30,2.71,3.07,3.32,3.50,3.58)
+def _s34(x):
+    x=min(1.,max(0.,x)); return x*x*(3.-2.*x)
+
+def _seat_radii(d,z):
+    lower=d.SmoothNeck.Radius.Value
+    upper=d.AboveDeskBarrel.Radius.Value
+    offset=d.Params.BoardShift.Value
+    progress=_s34(z/d.Params.OuterTransition.Value)
+    ri=lower+(upper-lower)*progress-.75
+    yi=offset*progress
+    toe={-.95:-.125,-.79:-.045,-.68:-.010,-.60:.006,-.54:.027,-.48:.076,-.42:.130}
+    if z<=-.42: return lower+toe.get(z,-.125),0.,ri,yi
+    if z<=.18: return 27.3+z,0.,ri,yi
+    span=3.50-.18
+    u=min(1.,(z-.18)/span)
+    q=_s34(u)
+    r=27.48+(upper-27.48)*q+span*u*(1-u)**2-.015*_s34((z-3.50)/.08)
+    return r,offset*q,ri,yi
+
+def _seat_wire(d,z):
+    # A complete round seat interrupted exactly by the USB window, with two circular side returns.
+    V=App.Vector
+    radius,cy,inner,iy=_seat_radii(d,z)
+    window=d.SocketWindow; edge=d.TaperSeat.MouthEdgeRadius.Value
+    finish=d.UsbMouthTool.OuterBevel.Value
+    if not .15<=edge<=.65:raise ValueError('Set the USB edge radius between 0.15 mm and 0.65 mm.')
+    fade=_s34((z+1.70)/1.22)*(1.-_s34((z-2.8)/1.80))
+    allowance=(finish+.105)*fade-(edge+.28)*(1.-fade)
+    x0=window.Placement.Base.x;x1=x0+window.Length.Value
+    # Similar meridians through the short straight-cone span keep its 45-degree bearing and radius exact.
+    strength=_s34((z+.95)/.47)*(1.-_s34((z-.18)/.77))
+    scale=1.+(radius/27.-1.)*strength
+    x0=(x0-allowance)*scale;x1=(x1+allowance)*scale
+    edge*=scale
+    center=V(0,cy,0)
+    def rail(x,side):
+        cx=x+side*edge
+        c=V(cx,cy-math.sqrt((radius-edge)**2-cx**2),0)
+        direction=(c-center)/(radius-edge);normal=V(-side,0,0)
+        a=c+direction*edge;mid=c+(normal+direction)*(edge/(normal+direction).Length)
+        t=c+normal*edge
+        b=V(x,iy-math.sqrt(inner*inner-x*x),0)
+        return a,mid,t,b
+    ra,rm,rt,rb=rail(x1,1)
+    la,lm,lt,lb=rail(x0,-1)
+    so=Part.Arc(ra,V(0,cy+radius,0),la).toShape()
+    si=Part.Arc(lb,V(0,iy+inner,0),rb).toShape()
+    return Part.Wire([so,Part.Arc(la,lm,lt).toShape(),Part.makeLine(lt,lb),si,
+                     Part.makeLine(rb,rt),Part.Arc(rt,rm,ra).toShape()])
+
+def _seat_mouth_wire(d,z):
+    # Quarter-round at each edge in horizontal section; the curved cutting face follows the exterior surface.
+    # The roll fades into the original USB mouth just above and below the tapered bearing section.
+    V=App.Vector
+    w=d.SocketWindow; finish=d.UsbMouthTool; seat=d.TaperSeat
+    rad=seat.MouthEdgeRadius.Value
+    # The previous axial relief is kept as the limiting cutter at the first and final stations.
+    if not 0.15<=rad<=0.65:raise ValueError('Choose a mouth edge radius between 0.15 and 0.65 mm.')
+    fade=_s34((z+1.7)/1.22)*(1.-_s34((z-2.8)/1.80))
+    lower=d.SmoothNeck.Radius.Value;upper=d.AboveDeskBarrel.Radius.Value
+    if z<SEAT_LEVELS[0]:r,y=lower,0.
+    elif z>SEAT_LEVELS[-1]:r,y=upper,d.Params.BoardShift.Value
+    else:r,y,*_=_seat_radii(d,z)
+    # Match the finishing allowance of the existing USB cutter at the start of the round.
+    r+=.025*(1.-fade)
+    allowance=(finish.OuterBevel.Value+.105)*fade-(rad+.28)*(1.-fade)
+    left=w.Placement.Base.x-allowance
+    right=w.Placement.Base.x+w.Length.Value+allowance
+    def rails(x,side):
+        # Exact planar tangency to the straight USB side and to the native outer circle.
+        cx=x+side*rad
+        center=V(cx,y-math.sqrt((r-rad)**2-cx*cx),0)
+        offset=V(0,y,0)
+        direction=(center-offset)/(r-rad)
+        start=center-V(side*rad,0,0)
+        end=center+direction*rad
+        bisector=(direction-V(side,0,0))
+        midpoint=center+bisector*(rad/bisector.Length)
+        return start,midpoint,end
+    l,ml,le=rails(left,-1);r0,mr,re=rails(right,1)
+    front=-35.
+    # Blend into the original opening on the inside of the wall.
+    ldeep=V(w.Placement.Base.x+.12,-18.8,0)
+    rdeep=V(w.Placement.Base.x+w.Length.Value-.12,-18.8,0)
+    pts=[ldeep,l,le,V(le.x,front,0),V(re.x,front,0),re,r0,rdeep]
+    es=[Part.makeLine(pts[0],l),Part.Arc(l,ml,le).toShape(),Part.makeLine(le,pts[3]),
+        Part.makeLine(pts[3],pts[4]),Part.makeLine(pts[4],re),Part.Arc(re,mr,r0).toShape(),
+        Part.makeLine(r0,pts[7]),Part.makeLine(pts[7],pts[0])]
+    return Part.Wire(es)
+
+MOUTH_LEVELS=(-1.70,-1.34,-.95,-.79,-.68,-.60,-.54,-.48,-.42,.18,.52,.95,1.38,1.85,2.30,2.71,3.07,3.32,3.50,3.58,3.85,4.2,4.60)
+def refresh_taper_seat(d):
+    for prefix,lev,fun in [('SeatStation',SEAT_LEVELS,lambda z:_seat_wire(d,z)),
+                           ('SeatMouthStation',MOUTH_LEVELS,lambda z:_seat_mouth_wire(d,z))]:
+        for i,z in enumerate(lev):
+            o=d.getObject(prefix+'%02d'%i)
+            plc=o.Placement;o.Shape=fun(z);o.Placement=plc
+
+
+def _r36_round_window(d):
+    # A single U-shaped tool cuts both the shoulder stock and the stem.
+    # Each section rolls the same straight flanks and rounded lower corners
+    # towards the local exterior. No vertical allowance fade is used.
+    u=d.UsbFinish; w=d.SocketWindow; old=d.UsbMouthTool
+    W=w.Length.Value+2*u.SideTrim.Value
+    corner=u.BottomRadius.Value
+    roll=u.RollWidth.Value
+    floor=old.OpeningTop.Value-old.OpeningHeight.Value-.012
+    top=old.OpeningTop.Value+2.60
+    cx=w.Placement.Base.x+w.Length.Value/2
+    left=cx-W/2;right=cx+W/2
+    lower=d.SmoothNeck.Radius.Value;upper=d.AboveDeskBarrel.Radius.Value
+    if not .3<=roll<=1.5 or not 1.5<=corner<=3.4 or not .8<=u.SideTrim.Value<=2:
+        raise ValueError('USB finish controls exceed their supported profile range.')
+    V=App.Vector
+    def outer(x,z):
+        # Design meridian used by the bearing. The continuation over the high
+        # barrel naturally trims the screw-on cap thread at its existing window.
+        if z<-.95:r,y=lower,0.
+        elif z<-.42:
+            v=(z+.95)/.53
+            r=lower+.13*v*v*v
+            y=0.
+        elif z<.18:r,y=27.3+z,0.
+        elif z<3.50:r,y,*_=_seat_radii(d,z)
+        else:r,y=upper,d.Params.BoardShift.Value
+        return y-math.sqrt(r*r-x*x)-.22
+    def edge(points,straight=False):
+        if straight:return Part.makeLine(points[0],points[-1])
+        spline=Part.BSplineCurve();spline.interpolate(points);return spline.toShape()
+    def wire(phi,constant=None,shift=0.):
+        off=roll*(1-math.cos(phi))
+        depth=roll*(1-math.sin(phi))+shift
+        def pt(x,z):
+            return V(x,constant if constant is not None else outer(x,z)+depth,z)
+        rad=corner+off
+        zc=floor+corner
+        lc=left+corner;rc=right-corner
+        def corner_pt(c,s,theta):
+            return pt(c+s*rad*math.cos(theta),zc-rad*math.sin(theta))
+        zs=[zc]+[z for z in (-4.,-3.,-2.,-1.5,-1.,-.8,-.68,-.55,-.42,-.15,.18,.5,.9,1.4,2.,2.65,3.1,3.5,4.,4.7,5.5,6.6,8.,10.) if z>zc+.08 and z<top-.08]+[top]
+        aa=[math.pi*i/32 for i in range(17)]
+        sections=[edge([pt(left-off,z) for z in zs[::-1]],constant is not None),
+                  edge([corner_pt(lc,-1,a) for a in aa]),
+                  edge([pt(lc+(rc-lc)*i/18,floor-off) for i in range(19)],constant is not None),
+                  edge([corner_pt(rc,1,a) for a in aa[::-1]]),
+                  edge([pt(right+off,z) for z in zs],constant is not None),
+                  edge([pt(right+off+(left-right-2*off)*i/22,top) for i in range(23)],constant is not None)]
+        return Part.Wire(sections)
+    planes=[wire(0,constant=-17.4),wire(0,shift=.40),wire(0)]
+    sections=[wire(math.pi*i/24) for i in range(13)]
+    capwire=wire(math.pi/2,constant=-39.)
+    near=Part.makeLoft(planes,False,True)
+    rim=Part.makeLoft(sections,False,False,False,3)
+    front=Part.makeLoft([sections[-1],wire(math.pi/2,shift=-.40),capwire],False,True)
+    shell=Part.makeShell([Part.Face(planes[0]),Part.Face(capwire)]+near.Faces+rim.Faces+front.Faces)
+    shell.sewShape()
+    tool=Part.makeSolid(shell)
+    if tool.Volume<0:tool.reverse()
+    if len(tool.Solids)!=1 or not tool.isValid():raise ValueError('USB perimeter tool is not a single valid solid.')
+    return tool
+
+def _refresh_window(d):
+    d.SingleWindowTool.Shape=_r36_round_window(d)
+
+def refresh_wall_relief(doc):
+    """Regenerate native B-reps after changing the dimensions on WallReliefTool."""
+    t=doc.getObject('WallReliefTool')
+    if t is None:return
+    t.Shape=_tool_shape(doc,t)
+    for name,shape in zip(WIDTH_NAMES,_width_tools(doc)):
+        doc.getObject(name).Shape=shape
+    for name,shape in zip(MALE_TOOL_NAMES,_male_cutters(doc,doc.MaleRunoutTool)):
+        doc.getObject(name).Shape=shape
+    refresh_taper_seat(doc)
+    refresh_bezel(doc)
+    refresh_hand_grip(doc)
+    refresh_inner_width(doc)
+    make_usb_mouth(doc)
+    _refresh_window(doc)
+    doc.DriverSlotChamfers.Shape = _make_slot_chamfers(doc)
+    doc.recompute()
+    s=doc.FinishedSeatHousing.Shape
+    if s.isNull() or not s.isValid() or len(s.Solids)!=1:raise ValueError('The sidewall cut did not produce a valid, single-piece housing.')
+
+
+def rebuild_seat_rounds(doc):
+    feature = doc.getObject('UpperSeatRoot')
+    if feature is None:
+        raise ValueError('Open the R39 mount first.')
+    doc.recompute()
+    base = feature.Base[0]
+    if not base.Shape.isValid():
+        raise ValueError('Check the input dimensions. The housing before the seat rounds is invalid.')
+    seat_top = doc.Params.PostFace.Value
+    wing_top = seat_top - doc.Params.EarThickness.Value + 1.45
+    tolerance = 0.0001
+    selected = []
+    for index in (1, 2, 3):
+        centre = doc.getObject(f'Head{index}').Placement.Base
+        pad_radius = doc.getObject(f'Support{index}').Radius.Value
+        matches = []
+        for number, edge in enumerate(base.Shape.Edges, 1):
+            box = edge.BoundBox
+            if box.ZLength < 0.01 or box.ZMin < wing_top-tolerance or box.ZMax > seat_top+tolerance:
+                continue
+            point = edge.valueAt((edge.FirstParameter + edge.LastParameter) / 2)
+            if abs(math.hypot(point.x-centre.x, point.y-centre.y) - pad_radius) > 0.002:
+                continue
+            faces = base.Shape.ancestorsOfType(edge, Part.Face)
+            if len(faces) != 2:
+                continue
+            normals = [face.normalAt(*face.Surface.parameter(point)) for face in faces]
+            if math.degrees(normals[0].getAngle(normals[1])) > 65:
+                matches.append('Edge'+str(number))
+        if len(matches) != 4:
+            raise ValueError(f'Seat {index} has {len(matches)} suitable edges. Four are needed.')
+        selected.extend(matches)
+    feature.Base = (base, selected)
+    feature.touch()
+    doc.recompute()
+    refresh_wall_relief(doc)
+    invalid = [obj.Label for obj in doc.Objects if 'Invalid' in obj.State]
+    if invalid:
+        raise ValueError('Check the editable dimensions. Failed features: '+', '.join(invalid))
+    for name in ('FinishedSeatHousing','R38ServiceHousing','R33GripBezel','R33SmoothBezel','ClampNut'):
+        shape=doc.getObject(name).Shape
+        if shape.isNull() or not shape.isValid() or len(shape.Solids)!=1:
+            raise ValueError('The changed dimensions do not produce a single solid for '+name)
+    App.Console.PrintMessage('R39 mount recomputed. Save the document to keep your dimensions.\n')
+
+
+def rebuild_mount(doc):
+    """Rebuild the relief from its editable dimensions and repair legacy edge references if needed."""
+    doc.recompute()
+    if any('Invalid' in obj.State for obj in doc.Objects):
+        rebuild_seat_rounds(doc)
+        return
+    refresh_wall_relief(doc)
+    for name in ('FinishedSeatHousing','R38ServiceHousing','R33GripBezel','R33SmoothBezel','ClampNut'):
+        shape=doc.getObject(name).Shape
+        if shape.isNull() or not shape.isValid() or len(shape.Solids)!=1:
+            raise ValueError('Invalid finished part: '+name)
+    App.Console.PrintMessage('R39 housing recomputed. Save the document to keep your dimensions.\n')
+
+def _tool_inputs(doc):
+    """Collect the independent dimensions that define each manually generated B-rep tool."""
+    def values(*items):
+        return [round(float(getattr(v,'Value',v)),8) for v in items]
+    p=doc.Params
+    f=doc.BezelFinish
+    grip=doc.GripCrownTool
+    usb=doc.UsbMouthTool
+    return {
+        'perimeter':values(doc.UsbFinish.RollWidth,doc.UsbFinish.SideTrim,doc.UsbFinish.BottomRadius,
+                           usb.OpeningTop,usb.OpeningHeight,doc.SocketWindow.Placement.Base.x,doc.SocketWindow.Length,
+                           doc.SmoothNeck.Radius,doc.AboveDeskBarrel.Radius,p.BoardShift,p.OuterTransition),
+        'seat':values(doc.TaperSeat.MouthEdgeRadius,doc.SocketWindow.Placement.Base.x,doc.SocketWindow.Length,usb.OuterBevel,
+                      doc.SmoothNeck.Radius,doc.AboveDeskBarrel.Radius,p.BoardShift,p.OuterTransition),
+        'usb':values(usb.OpeningTop,usb.OpeningHeight,usb.CornerRadius,usb.SideAllowance,usb.FloorAllowance,
+                     usb.OuterBevel,usb.InnerBevel,doc.SocketWindow.Placement.Base.x,doc.SocketWindow.Length,
+                     doc.SmoothNeck.Radius,doc.AboveDeskBarrel.Radius,doc.Through.Radius,p.BoardShift),
+        'bezel':values(p.LipOpening,p.BoardShift,f.WindowBevel,f.ApertureRoundRise,
+                       f.FaceHeight,f.FaceThickness,f.UndersideEdge),
+        'grip':values(f.FaceHeight,p.BodyOD,p.FaceOD,p.BoardShift,f.GlassEdgeClearance,f.OuterEdge,
+                      grip.GrooveCount,grip.GrooveWidth,grip.GrooveDepth)
+    }
+
+def _remember_tool_inputs(doc, inputs):
+    import json
+    record=doc.References
+    if 'MountRebuildInputs' not in record.PropertiesList:
+        record.addProperty('App::PropertyString','MountRebuildInputs','Internal','Inputs of the saved native tool solids.')
+        record.setEditorMode('MountRebuildInputs',2)
+    record.MountRebuildInputs=json.dumps(inputs,sort_keys=True,separators=(',',':'))
+    doc.recompute([record])
+
+def rebuild_installed_bezel_and_usb(doc):
+    """Preserve finished tool geometry unless its independent manufacturing dimensions change."""
+    import json
+    doc.recompute()
+    inputs=_tool_inputs(doc)
+    saved=json.loads(getattr(doc.References,'MountRebuildInputs','') or '{}')
+    tools=(('seat',refresh_taper_seat),('usb',make_usb_mouth),('perimeter',_refresh_window),('bezel',refresh_bezel),('grip',refresh_hand_grip))
+    changed=[(key,regenerate) for key,regenerate in tools if saved.get(key)!=inputs[key]]
+    for key,regenerate in changed:
+        regenerate(doc)
+    if changed:
+        doc.recompute()
+    if any('Invalid' in obj.State for obj in doc.Objects):
+        raise ValueError('A native feature failed during recompute. Check the changed dimensions.')
+    for name in ('FinishedSeatHousing','R38ServiceHousing','R33GripBezel','R33SmoothBezel','ClampNut'):
+        shape=doc.getObject(name).Shape
+        if shape.isNull() or len(shape.Solids)!=1 or not shape.isValid():
+            raise ValueError('Invalid finished part: '+name)
+    if changed:
+        _remember_tool_inputs(doc,inputs)
+    App.Console.PrintMessage('R39 finished parts are up to date. Save the document to keep dimensional changes.\n')
+
+
+if App.ActiveDocument:
+    if FULL_MANUFACTURING_REBUILD:
+        rebuild_mount(App.ActiveDocument)
+        _remember_tool_inputs(App.ActiveDocument,_tool_inputs(App.ActiveDocument))
+    else:
+        rebuild_installed_bezel_and_usb(App.ActiveDocument)
