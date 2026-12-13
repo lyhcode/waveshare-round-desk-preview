@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>R39 Round display mount · Assembly view</title>
+<style>
+:root{--ink:#242626;--muted:#64635f;--line:#d4d0c7;--fine:#e3dfd6;--paper:#f5f3ee;--sheet:#eae7df;--white:#faf9f5;--accent:#85571c;--light-accent:#eee0c3;--mono:"IBM Plex Mono","SFMono-Regular",Consolas,monospace;--sans:"Barlow","Helvetica Neue",Helvetica,Arial,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;color:var(--ink);background:var(--paper);font:15px/1.45 var(--sans);-webkit-font-smoothing:antialiased}
+button,select,input{font:inherit}
+button,select,summary,input[type=checkbox],label.part-row,.part-row label{cursor:pointer}
+button,select{border:1px solid #c9c4b8;background:#fbfaf7;color:var(--ink);border-radius:5px}
+button:hover,select:hover{background:#f2eadd;border-color:#a79779}
+button:focus-visible,select:focus-visible,summary:focus-visible,input:focus-visible,canvas:focus-visible{outline:3px solid #a5742b;outline-offset:3px}
+[hidden]{display:none!important}
+.app-shell{height:100vh;height:100dvh;min-height:490px;display:flex;flex-direction:column}
+.mast{min-height:87px;display:flex;align-items:center;gap:20px;background:var(--ink);color:#fbfaf0;padding:16px 28px;flex:none}
+.rev{display:inline-flex;align-items:center;justify-content:center;align-self:stretch;border:1px solid #977f55;border-radius:4px;color:#e8bd72;padding:0 12px;font:600 27px/1 var(--mono);letter-spacing:-2px}
+h1,h2,p,dl,dt,dd{margin:0}
+h1{font-size:clamp(19px,2vw,27px);line-height:1.2;letter-spacing:-.025em;font-weight:610}
+.model-name{margin-top:5px;color:#c9c5ba;font:12px/1.3 var(--mono);letter-spacing:.025em}
+.specs{margin-left:auto;display:flex;gap:23px;padding-left:12px}
+.specs>div{border-left:1px solid #53514a;padding-left:17px}
+.specs dt{font-size:12px;color:#c5c0b3;letter-spacing:.06em}
+.specs dd{margin-top:2px;color:#f7f3e8;white-space:nowrap;font:17px/1.3 var(--mono)}
+.specs small{font-size:11px;color:#c5c0b3}
+.workspace{display:grid;grid-template-columns:minmax(0,1fr) clamp(280px,24vw,350px);flex:1;min-height:0}
+.model-pane{min-width:0;min-height:0;display:flex;flex-direction:column}
+.toolbar,.panelhead{border-bottom:1px solid var(--line);background:var(--white)}
+.toolbar{min-height:61px;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 23px}
+.toolbar h2,.panelhead h2{font-size:17px;font-weight:700;letter-spacing:.035em}
+.viewtools{display:flex;align-items:center;gap:8px}
+.viewtools label{font-size:13px;color:var(--muted)}
+.viewtools select,.viewtools button{height:35px;font-size:13px;font-weight:550}
+.viewtools select{padding:0 6px 0 10px}
+#housing-only{border-color:#b69a6a;color:#65481f;background:#f2e8d6;font-weight:650}#fit{padding:0 12px}
+#stage{position:relative;isolation:isolate;flex:1;min-height:0;overflow:hidden;background-color:var(--sheet);background-image:radial-gradient(circle,rgba(83,69,49,.16) .8px,transparent 1px);background-size:21px 21px}
+#viewport{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#viewport:active{cursor:grabbing}
+#load-error{position:absolute;inset:auto 18px 16px;z-index:2;color:#7c2d1b;background:#fff4e8;border:1px solid #b7876d;border-radius:5px;padding:12px 16px}
+#load-error:empty{display:none}
+.model-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:42px;flex:none;padding:7px 23px;border-top:1px solid var(--line);color:var(--muted);background:var(--white);font-size:12px}
+.gesture{word-spacing:.11em}
+.gesture-touch{display:none}
+#status{font-size:12px;color:var(--accent);text-align:right}
+.panel{border-left:1px solid var(--line);background:var(--white);display:flex;flex-direction:column;min-width:0;min-height:0}
+.panelhead{padding:15px 16px 12px}
+.paneltitle{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:26px}
+#visible-count{font-family:var(--mono),var(--sans);font-size:12px;color:var(--accent);font-variant-numeric:tabular-nums}
+.component-search{width:100%;height:33px;margin-top:10px;border:1px solid #c9c4b8;border-radius:4px;background:#fcfbf8;color:var(--ink);font-size:13px;padding:4px 9px}
+.component-search:focus-visible{outline:2px solid #a5742b;outline-offset:1px}
+#parts .group-title{flex:1;min-width:0}
+#parts .group-count{margin-left:auto;color:#706958;font:11px/1.1 var(--mono);white-space:nowrap;font-variant-numeric:tabular-nums}
+.batch{display:flex;gap:7px;margin-top:12px}
+.batch button{flex:1;font-size:13px;padding:5px 3px}
+#parts{overflow:auto;min-height:0;overscroll-behavior:contain;scrollbar-color:#b6b1a4 transparent;scrollbar-width:thin}
+#parts details{border-bottom:1px solid var(--fine)}
+#parts summary{position:relative;display:flex;gap:7px;align-items:center;list-style:none;padding:11px 15px;background:#ebe8e1;font-size:13px;font-weight:680;color:#43423e;min-height:37px;line-height:1.35;overflow-wrap:anywhere}
+#parts summary::-webkit-details-marker{display:none}
+#parts summary::before{content:"";display:block;flex:0 0 6px;width:6px;height:6px;border:solid #75664f;border-width:0 1.5px 1.5px 0;transform:translateY(-1px) rotate(-45deg);margin:0 4px 0 1px}
+#parts details[open]>summary::before{transform:translateY(-2px) rotate(45deg)}
+#parts details details>summary{background:#f2efe8;padding-left:27px;font-weight:550}
+#parts .part-row{border-top:1px solid #eeeae2}
+#parts label.part-row,#parts .part-row label{display:flex;align-items:center;gap:9px;padding:8px 15px 8px 18px;min-height:36px;line-height:1.35}
+#parts .part-row:has(:checked){background:#fbfaf6}
+#parts .part-row:hover,#parts details summary:hover{background:#f0e7d8}
+#parts details details label.part-row,#parts details details .part-row label{padding-left:32px}
+#parts input[type=checkbox]{width:16px;height:16px;accent-color:var(--accent);margin:0;flex:none}
+#parts .part-name{min-width:0;overflow-wrap:anywhere;font-size:13px}
+#parts .swatch{display:inline-flex;flex:0 0 11px;width:11px;height:11px;border-radius:3px;border:1px solid rgba(31,49,42,.23)}
+#parts label:has(input[type=checkbox]:not(:checked)) .part-name{color:#6c6962}
+@media (pointer:coarse){.gesture-mouse{display:none}.gesture-touch{display:inline}#parts label.part-row,#parts .part-row label{min-height:42px}.viewtools select,.viewtools button{min-height:40px}}
+@media(max-width:820px){.mast{padding:13px 18px;gap:14px;min-height:74px}.specs{gap:12px}.specs>div{padding-left:11px}.toolbar{padding:9px 15px}.model-foot{padding:7px 15px}.rev{font-size:23px;padding:0 9px}}
+@media(max-width:680px){.app-shell{min-height:0}.mast{min-height:66px;padding:10px 13px;gap:10px}.rev{align-self:center;height:39px;font-size:19px;padding:0 8px;letter-spacing:-1.3px}.model-name{font-size:10px;margin-top:4px}.specs{display:none}.workspace{display:flex;flex-direction:column}.model-pane{height:57%;min-height:0;flex-shrink:0}.toolbar{min-height:42px;padding:3px 12px}.toolbar h2{font-size:15px}.viewtools{gap:5px}.viewtools label{display:none}.viewtools select,.viewtools button{min-height:31px;height:31px;font-size:12px}#fit{padding:0 8px}.model-foot{min-height:27px;padding:4px 12px;font-size:10px}.panel{border-left:none;border-top:1px solid var(--line);flex:1}.panelhead{padding:7px 12px;display:flex;align-items:center;justify-content:space-between;gap:6px}.paneltitle{gap:7px}.panelhead h2{font-size:15px}.panelhead{display:grid;grid-template-columns:auto 1fr}.batch{margin:0;gap:4px;justify-self:end}.component-search{grid-column:1/-1;margin:0;height:29px}.paneltitle{flex-wrap:wrap}.batch button{white-space:nowrap;padding:5px 7px;font-size:12px}#visible-count{font-size:11px}#parts{flex:1}#parts summary{padding-top:10px;padding-bottom:10px}}
+@media(max-height:550px) and (orientation:landscape){.app-shell{min-height:290px}.mast{min-height:47px;padding:6px 13px}.rev{height:33px;align-self:center;font-size:19px}.mast h1{font-size:18px}.model-name{display:none}.workspace{display:grid;grid-template-columns:minmax(0,1fr) 230px}.model-pane{height:auto}.toolbar{min-height:39px;padding:3px 12px}.panelhead{padding:6px 10px}.panel{border-left:1px solid var(--line)}.model-foot{min-height:25px;padding:3px 10px}}
+.specs dt{font-size:10px;text-transform:uppercase;letter-spacing:.11em}
+.rev{border-top:2px solid #d8a64e;border-radius:2px}
+.toolbar h2,.panelhead h2{letter-spacing:-.02em;font-weight:620}
+.batch button,.viewtools button,.viewtools select{font-weight:560}
+.model-name{letter-spacing:.045em}
+#parts summary{font-weight:600}
+@media(max-width:730px) and (min-width:681px){.specs>div:nth-child(2){display:none}}
+@media(max-width:520px){.toolbar{column-gap:6px}.viewtools{gap:4px}.viewtools button,.viewtools select{font-size:11px;padding-left:6px;padding-right:6px}#housing-only{padding:0 7px}.model-foot{font-size:10px}.batch button{font-size:11px}.paneltitle{gap:5px}}
+@media(max-width:375px){.toolbar h2{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}.viewtools{width:100%;justify-content:space-between}.model-name{font-size:9px}}
+#dimensions{flex:none;border-top:1px solid var(--line);background:#f6f3ec;color:#394942;font-size:13px}
+#dimensions summary{cursor:pointer;font-weight:600;padding:10px 16px}
+#dimensions dl{display:grid;grid-template-columns:1fr auto;gap:5px 10px;margin:0;padding:0 16px 12px}
+#dimensions dt,#dimensions dd{margin:0}
+#dimensions dd{font:12px var(--mono);align-self:center}
+@media(max-height:720px){#dimensions[open]{max-height:115px;overflow:auto}}
+#section-note,#nut-note{display:flex;align-items:center;flex-wrap:wrap;gap:5px 20px;padding:9px 16px;border-top:1px solid var(--line);background:var(--white);font-size:12px}#section-note span,#nut-note span{white-space:nowrap}#section-note b,#nut-note b{font-family:var(--mono);font-weight:600}#section-note em{font-style:normal;color:#595c57}#section-note strong,#nut-note strong{font-weight:620}
+#section-overlay{position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none}
+#section-overlay path{fill:none;stroke:#3b4b4a;stroke-width:1.25;vector-effect:non-scaling-stroke}
+#section-overlay text{font:600 12px var(--sans);fill:#223432;paint-order:stroke;stroke:#f3f1ea;stroke-width:4px;stroke-linejoin:round}
+@media(max-width:680px){#section-note,#nut-note{font-size:10px;padding:5px 10px;gap:3px 10px}#section-overlay text{font-size:10px}}
+#wall-note,#wall-section-note{display:flex;align-items:center;gap:6px 16px;flex-wrap:wrap;padding:7px 16px;border-top:1px solid var(--line);background:var(--white);font-size:12px}
+#wall-note button,#wall-section-note button{padding:3px 9px;margin-left:auto;font-size:12px}.wall-key{display:inline-flex;align-items:center;gap:6px}.wall-key i{width:10px;height:10px;border-radius:2px;background:#4a9c99}
+@media(max-width:680px){#wall-note,#wall-section-note{padding:3px 10px;font-size:10px;gap:2px 9px}#wall-note button,#wall-section-note button{margin-left:0;font-size:10px}}
+#thread-note{display:flex;flex-wrap:wrap;align-items:center;gap:5px 12px;padding:7px 16px;border-top:1px solid var(--line);background:var(--white);font-size:12px}#thread-note>div{display:flex;align-items:center;gap:4px;flex-wrap:wrap}#thread-note button{padding:4px 9px;font-size:12px}#thread-note button[aria-pressed="true"]{color:#fff;background:#485e5a;border-color:#485e5a}@media(max-width:680px){#thread-note{padding:4px 8px;gap:3px 6px}#thread-note strong{display:none}#thread-note button{font-size:11px;padding:3px 7px}}
+#outline-control{display:inline-flex;align-items:center;gap:5px;font-weight:580;font-size:12px;color:#594124}#outline-control input{accent-color:#877043}#outline-control[hidden]{display:none}
+#usb-window-note{display:flex;align-items:center;flex-wrap:wrap;gap:6px 20px;padding:7px 16px;border-top:1px solid var(--line);background:var(--white);font-size:12px}
+#usb-window-note button{font-size:12px;padding:3px 9px;margin-left:auto}#usb-window-note label{display:flex;gap:6px;align-items:center;cursor:pointer}
+@media(max-width:680px){#usb-window-note{padding:4px 10px;gap:5px 12px;font-size:11px}}
+#desk-fit-note,#desk-controls,#desk-controls label,.presets{display:flex;align-items:center;gap:7px}#desk-fit-note{flex-wrap:wrap;padding:6px 12px;border-top:1px solid var(--line);background:var(--white);font-size:12px}#desk-controls{flex-wrap:wrap}#desk-controls>label:first-child{font-weight:650}#desk-controls>label{white-space:nowrap}#desk-fit-note button{font-size:12px;padding:3px 7px}#desk-fit-note button[aria-pressed="true"]{background:#485e5a;border-color:#485e5a;color:white}#desk-view-alternate{margin-left:auto}#thick-range{width:104px;accent-color:#496b65}#thick-value{min-width:40px;font-variant-numeric:tabular-nums}.presets{gap:2px}@media(max-width:680px){#desk-fit-note,#desk-controls{gap:3px 6px}#desk-fit-note{padding:4px 7px;font-size:11px}#desk-fit-note button{padding:2px 5px;font-size:11px}#thick-range{width:66px}#desk-view-alternate{margin-left:0}}
+#groove-note,#groove-note>div{display:flex;align-items:center;flex-wrap:wrap;gap:5px}#groove-note{padding:6px 13px;gap:10px;border-top:1px solid var(--line);background:var(--white);font-size:12px}#groove-note button{padding:3px 8px;font-size:12px}#groove-note button[aria-pressed=true]{background:#485e5a;color:white;border-color:#485e5a}@media(max-width:680px){#groove-note{padding:4px 7px;gap:5px}#groove-note button{font-size:11px;padding:3px 6px}}
+#grip-note,#grip-note>div{display:flex;align-items:center;flex-wrap:wrap;gap:5px}#grip-note{padding:6px 13px;gap:10px;border-top:1px solid var(--line);background:var(--white);font-size:12px}#grip-note button{padding:3px 8px;font-size:12px}#grip-note button[aria-pressed=true]{background:#485e5a;color:white;border-color:#485e5a}@media(max-width:680px){#grip-note{padding:4px 7px;gap:5px}#grip-note button{font-size:11px;padding:3px 6px}}
+#nut-note button{font-size:12px;padding:3px 8px;margin-right:3px}#nut-note button[aria-pressed="true"]{background:#485e5a;color:white;border-color:#485e5a}@media(max-width:680px){#nut-note button{font-size:11px;padding:2px 6px}}
+#usb-exit-note{padding:10px 16px;background:var(--white);border-top:1px solid var(--line);font-size:12px}
+#usb-exit-note>div{display:flex;align-items:center;gap:7px 18px;flex-wrap:wrap}
+#usb-exit-note button{margin-left:auto;padding:3px 8px;font-size:11px}#window-detail{margin-left:0!important}#usb-exit-note strong{font-weight:640}#usb-exit-note p{margin:5px 0 0;color:var(--ink);font-size:12px;line-height:1.45}
+.route-key,.level-key{display:inline-flex;align-items:center;gap:6px}.route-key i{display:inline-block;width:13px;height:5px;background:#c57b41;border-radius:2px}
+.level-key i{width:16px;border-top:2px dashed #138684}
+@media(max-width:680px){#usb-exit-note{padding:6px 10px;font-size:11px}#usb-exit-note p{font-size:11px;margin:3px 0 0}#usb-exit-note>div{gap:4px 12px}}
+#bearing-note{padding:8px 16px;background:var(--white);border-top:1px solid var(--line);display:flex;align-items:center;flex-wrap:wrap;gap:5px 20px;font-size:12px}
+.bearing-row,.bearing-row>div{display:flex;gap:4px;align-items:center}.bearing-row>strong,.bearing-row>span{margin-right:4px}.bearing-row button{font-size:12px;padding:3px 8px}
+.bearing-row button[aria-pressed=true]{background:#465e58;color:white;border-color:#465e58}
+#bearing-caption{margin:0;font-size:12px;line-height:1.45;width:100%}
+@media(max-width:680px){#bearing-note{padding:5px 9px;gap:3px 10px;font-size:11px}.bearing-row button{font-size:10px;padding:2px 5px}#bearing-caption{font-size:10px}}
+
+#loading-panel{position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);width:min(390px,calc(100% - 32px));padding:22px;background:#faf9f5;border:1px solid #c9c4b8;border-radius:8px;box-shadow:0 8px 32px #24262618;text-align:center}
+#loading-panel progress{display:block;width:100%;height:10px;margin:16px 0;accent-color:#85571c}
+#loading-message{font-size:13px;color:#64635f;margin:9px 0}
+#retry-load{padding:6px 18px}
+</style>
+</head>
+<body>
+<main class="app-shell">
+<header class="mast">
+<span class="rev" aria-label="Revision 39">R39</span>
+<div><h1>Round display mount</h1><p class="model-name">Waveshare ESP32-S3-Touch-LCD-1.85</p></div>
+<dl class="specs"><div><dt>Bezel</dt><dd>Ø61.64 <small>mm</small></dd></div><div><dt>Upper housing</dt><dd>Ø58 <small>mm</small></dd></div><div><dt>Desk cutout</dt><dd>Ø54 <small>mm</small></dd></div><div><dt>Desk thickness</dt><dd><span id="desk-spec">18</span> <small>mm</small></dd></div></dl>
+</header>
+<div class="workspace">
+<section class="model-pane" aria-labelledby="model-heading">
+<div class="toolbar"><h2 id="model-heading">Assembly view</h2><div class="viewtools"><button id="housing-only" type="button">Isolate housing</button><label for="view">View</label><select id="view" aria-label="Select view"><option value="bearing-detail">Hole edge · close-up</option><option value="bearing-section">Sloped seat · hole edge</option><option value="bearing-clamp">Full clamp section</option><option value="bearing-underside">Sloped seat · underside</option><option value="usb-exit">USB exit · desk section</option><option value="nut-section">Locknut edge section</option><option value="bezel-grip">Bezel grip</option><option value="driver-grooves">Driver groove edges</option><option value="desk-fit">Desk thickness</option><option value="lower-thread">Lower housing thread</option><option value="usb-seat">USB opening · seat transition</option><option value="usb-edge">USB edge · left</option><option value="usb-edge-right">USB edge · right</option><option value="usb-window">USB cable window</option><option value="usb-corner">USB lower corner</option><option value="thread-ends">Thread ends</option><option value="wall">Cup wall cutaway</option><option value="wall-section">Wall section · −11 mm</option><option value="nut">Locknut detail</option><option value="nut-mounted">Installed locknut</option><option value="iso">Isometric</option><option value="top">Top</option><option value="bottom">Bottom</option><option value="side">Side</option><option value="front">Installed front</option><option value="section">Screen edge section</option><option value="inside">Housing interior</option><option value="pockets">USB-side pockets</option><optgroup label="Mounting seats"><option value="root">USB-side seat</option><option value="root2">Opposite seat</option><option value="root3">Side seat</option></optgroup><option value="repair">USB window edge</option><option value="seat">Screw seat</option><option value="buttons">RST / BOOT · pin access</option><option value="buttons-section">RST / BOOT · channel section</option><option value="guide">Ribbon guide · opening</option><option value="guide-oblique">Ribbon guide · side entry</option></select><button id="fit" type="button">Reset view</button></div></div>
+<div id="stage" aria-busy="true"><div id="loading-panel" role="status"><strong id="loading-title">Loading 3D model</strong><progress id="loading-progress" max="100" value="0" aria-label="Model download progress"></progress><p id="loading-message">Preparing download…</p><button id="retry-load" type="button" hidden>Retry</button><noscript>Enable JavaScript to view the interactive model.</noscript></div><canvas id="viewport" tabindex="0" aria-label="Interactive 3D model of the R39 display mount"></canvas><svg id="section-overlay" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" hidden></svg><p id="load-error" role="alert" hidden></p></div>
+<div id="grip-note" hidden><strong>Bezel grip</strong><div role="group" aria-label="Choose bezel view"><button data-grip-view="installed">Installed</button><button data-grip-view="ring">Full ring</button><button data-grip-view="detail">Grip detail</button></div></div>
+<div id="groove-note" hidden><strong>Equal-setback chamfers</strong><span>0.50 mm along the groove · 0.78 mm at the entry</span><div role="group" aria-label="Choose screwdriver groove"><button data-groove="0">USB side</button><button data-groove="1">Opposite</button><button data-groove="2">Side</button><button data-groove="3">All three</button></div></div>
+<div id="desk-fit-note" hidden><span id="thread-length-note" hidden><strong>Lower helix</strong> &nbsp; 19.50 mm · 6½ turns (+2)</span><div id="desk-controls"><label for="thick-range">Desk thickness</label><input id="thick-range" type="range" min="12" max="18" step="0.5" value="18"><output for="thick-range" id="thick-value">18 mm</output><div class="presets" aria-label="Desk thickness presets"><button type="button" data-thickness="12">12</button><button type="button" data-thickness="15">15</button><button type="button" data-thickness="18">18</button></div><label><input type="checkbox" id="desk-cut-toggle" checked> Cutaway</label></div><button type="button" id="desk-view-alternate">Inspect lower thread</button></div>
+<div id="usb-window-note" hidden><strong>USB opening · 18.00 mm</strong><span>Rim +11.10 · Floor −6.90 mm</span><label><input type="checkbox" id="usb-cable-toggle" checked> Show flex cable and plug</label><button type="button" id="inspect-exit">Desk section</button><button type="button" id="window-seat">Seat transition</button><button type="button" id="window-left">Left edge</button><button type="button" id="window-right">Right edge</button><button id="window-detail" type="button">Corner detail</button></div>
+<div id="thread-note" hidden><strong>Thread ends</strong><div role="group" aria-label="Choose thread to inspect"><button data-thread-target="lower" type="button">Lower lead</button><button data-thread-target="lower-exit" type="button">Lower runout</button><button data-thread-target="upper" type="button">Upper housing</button><button data-thread-target="usb-edge" type="button">USB edge</button><button data-thread-target="cap" type="button">Bezel</button><button data-thread-target="nut" type="button">Locknut</button></div><label id="outline-control"><input type="checkbox" id="outline-toggle" checked> Tooth outline <span id="outline-reference"></span></label></div>
+<div id="wall-note" hidden><strong>Cup wall cutaway</strong><span>Continuous inner wall</span><button id="open-wall-section" type="button">Cross section at −11 mm</button></div>
+<div id="wall-section-note" hidden><strong>11 mm below desk</strong><span>Radial wall thickness at each marked point</span><button id="open-wall" type="button">Cup wall cutaway</button></div>
+<div id="nut-note" hidden><strong>Locknut</strong><div role="group" aria-label="Choose locknut view"><button data-nut-view="nut-section">Edge section</button><button data-nut-view="nut">Full nut</button><button data-nut-view="nut-mounted">Installed</button></div><span>Outside edges <b>C1.00 × 45°</b></span><span>Grip corners <b>R2.50</b></span></div>
+<div id="bearing-note" hidden>
+  <div class="bearing-row"><strong>Sloped housing seat</strong><div role="group" aria-label="Inspect sloped seat"><button type="button" id="bearing-zoom">Hole edge</button><button type="button" id="bearing-side">Bezel &amp; seat</button><button type="button" id="bearing-full">Full clamp</button><button type="button" id="bearing-base">Underside</button><button type="button" id="bearing-window">USB opening</button><button type="button" id="bearing-usb">USB exit</button></div></div>
+  <div class="bearing-row"><span>Bezel</span><div role="group" aria-label="Bezel in seat view"><button data-bearing-bezel="fluted-cap">Grip</button><button data-bearing-bezel="smooth-cap">Smooth</button><button data-bearing-bezel="off">Removed</button></div></div>
+  <p id="bearing-caption"></p>
+</div>
+<div id="usb-exit-note" hidden><div><strong>USB exit section</strong><span class="route-key"><i></i>Illustrative flex route</span><span class="level-key"><i></i>Measured bend level</span><button type="button" id="inspect-opening">Inspect 18 mm opening</button></div><p>Head fit envelope 12.8 × 7 × 2 mm. Ribbon specification 5.5 × 0.7 mm. Its bend radius and horizontal path are illustrative. Its measured bend is level with the desktop, 11.8 mm below the glass. Horizontal clearance remains unmeasured.</p></div>
+<div id="section-note" hidden><strong>Above glass</strong><span>Bezel face <b>0.90 mm</b></span><span>Inner edge <b>0.72 mm</b></span><span>Nominal clearance <b>0.10 mm</b></span></div>
+<p id="seat-note" hidden style="margin:0;padding:8px 16px;font-size:13px;line-height:1.4;color:var(--ink);border-top:1px solid var(--line)">The lower wing clears the adjacent four-pin connector.</p>
+<p id="button-note" hidden style="margin:0;padding:8px 16px;font-size:13px;line-height:1.4;color:var(--ink);border-top:1px solid var(--line)"><span id="button-instruction">Remove the bezel to reach RST and BOOT.</span> <span class="bearing-row"><button id="toggle-button-section" type="button">Channel section</button></span> <span class="bearing-row" aria-label="Bezel"><button type="button" data-button-bezel="off">Bezel removed</button> <button type="button" data-button-bezel="smooth-cap">Smooth bezel</button> <button type="button" data-button-bezel="fluted-cap">Grip bezel</button></span></p>
+<p id="guide-note" hidden style="margin:0;padding:8px 16px;font-size:13px;line-height:1.4;color:var(--ink);border-top:1px solid var(--line)">6.1 × 1.8 mm slot · 1.35 mm wall-side entry. <label><input type="checkbox" id="guide-flex"> Show installed USB flex</label></p>
+<footer class="model-foot"><span class="gesture"><span class="gesture-mouse">Drag to orbit · Scroll to zoom · Right-drag to pan</span><span class="gesture-touch">Drag to orbit · Pinch to zoom · Two fingers to pan</span></span><span id="status" role="status"></span></footer>
+</section>
+<aside class="panel" aria-labelledby="panel-heading"><div class="panelhead"><div class="paneltitle"><h2 id="panel-heading">Parts</h2><span id="visible-count"></span></div><div class="batch"><button id="assembled" type="button" title="Restore assembled view">Restore</button><button id="show-all" type="button">Show all</button><button id="hide-all" type="button">Hide all</button></div><input class="component-search" type="search" id="filter" placeholder="Search parts or IDs" aria-label="Search parts or IDs" autocomplete="off" spellcheck="false"></div><div id="parts"></div><details id="dimensions"><summary>Mount dimensions</summary><dl><dt>Nominal cutout · CAD parameter</dt><dd>Ø54.00 mm</dd><dt>Bezel total height</dt><dd>12.50 mm</dd><dt>Bezel skirt above desk</dt><dd>0.20 mm</dd><dt>Housing stop above desk</dt><dd>11.10 mm</dd><dt>Bezel diameter</dt><dd>Ø61.64 mm</dd><dt>Minimum viewing aperture</dt><dd>Ø47.68 mm</dd><dt>Glass above desk</dt><dd>11.80 mm</dd><dt>Bezel above desk</dt><dd>12.70 mm</dd><dt>Glass-to-bezel nominal gap</dt><dd>0.10 mm</dd><dt>Upper outer chamfer</dt><dd>C0.50 × 45°</dd><dt>Opening round · radial × axial</dt><dd>0.30 × 0.18 mm</dd><dt>Lower window bevel</dt><dd>0.05 mm × 45°</dd><dt>Glass lip thickness</dt><dd>0.80 mm</dd><dt>Roof outside stop ring</dt><dd>1.20 mm</dd><dt>USB opening height</dt><dd>18.00 mm</dd><dt>Lower thread pitch</dt><dd>3.00 mm</dd><dt>Lower helix travel</dt><dd>19.50 mm · 6.5 turns</dd><dt>Desk range</dt><dd>12–18 mm</dd><dt>Bezel sidewall</dt><dd>1.60 mm</dd></dl></details></aside>
+</div>
+</main>
+<script id="nut-section-mesh" type="application/json"></script>
+<script id="usb-exit-mesh" type="application/json"></script>
+<script id="bearing-data" type="application/octet-stream"></script>
+<script type="application/json" id="tooth-outlines"></script>
+<script type="application/json" id="desk-cut-geometry"></script>
+<script id="housing-views" type="application/octet-stream"></script>
+<script type="application/json" id="native-sections"></script>
+<script type="application/json" id="model-parts"></script>
+<script type="application/octet-stream" id="model-mesh"></script>
+
+
+
+<script src="./{{LOADER}}" defer></script>
+</body>
+</html>

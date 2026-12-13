@@ -1,0 +1,21 @@
+{
+  "manifest": "assets/manifest.69dc5e6e2a6b.json",
+  "printables": {
+    "housing": {
+      "file": "Main-Housing.stl",
+      "sha256": "d31321e21386de45e3a8090dfc9dae2d5d17bc082b89c4a27cc2cf7b44d0c8ed"
+    },
+    "fluted-cap": {
+      "file": "Fluted-Bezel.stl",
+      "sha256": "37fd457129cadbdafe916de1096773d883911d25a23b08afc7ff2a35c6c7e382"
+    },
+    "smooth-cap": {
+      "file": "Smooth-Bezel.stl",
+      "sha256": "8f21ef2a2948641fab1652ba0a69b861f0a2f053dec215824ed47d3bf2d2b439"
+    },
+    "nut": {
+      "file": "Underside-Locknut.stl",
+      "sha256": "4e4b8259baa4915be44546fa61259c359f8bfe17f3a342c3406df446ce7c8481"
+    }
+  }
+}
